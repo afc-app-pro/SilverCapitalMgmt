@@ -1,0 +1,1790 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Simulateur d'épargne — Silver Capital Management</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0B1E3D">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SCM Simulateur">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --navy-deep:#0B1E3D;--navy:#142850;--navy-light:#1F3A63;
+    --gold:#C9A227;--gold-light:#E4C65A;
+    --off-white:#F5F3EE;--slate:#8391A8;--slate-dark:#54627A;
+    --success:#4A7C59;--alert:#B4432D;
+    --border:rgba(245,243,238,0.09);--radius:12px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--navy-deep);color:var(--off-white);font-family:'Inter',sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:70px;}
+  h1,h2,h3,.display{font-family:'Fraunces',serif;}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+
+  header{padding:20px 20px 16px;border-bottom:1px solid var(--border);}
+  header .eyebrow{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:4px;}
+  header h1{font-size:20px;font-weight:600;}
+
+  .tabs-wrap{position:sticky;top:0;z-index:20;}
+  .tabs{display:flex;gap:4px;padding:14px 16px 0;background:var(--navy-deep);overflow-x:auto;}
+  .tabs-fade{
+    position:absolute;top:0;right:0;bottom:0;width:28px;pointer-events:none;
+    background:linear-gradient(to right, transparent, var(--navy-deep) 85%);
+  }
+  .tabs::-webkit-scrollbar{display:none;}
+  .tab{position:relative;flex:0 0 auto;white-space:nowrap;text-align:center;padding:11px 14px;border-radius:8px 8px 0 0;font-size:13px;font-weight:600;color:var(--slate);cursor:pointer;border-bottom:2px solid transparent;}
+  .tab.active{color:var(--gold-light);border-bottom-color:var(--gold);background:rgba(201,162,39,0.06);}
+  #tab-conseils{color:var(--gold-light);position:relative;}
+  #tab-conseils::after{
+    content:'';position:absolute;top:6px;right:2px;width:6px;height:6px;border-radius:50%;
+    background:var(--gold);box-shadow:0 0 0 3px rgba(201,162,39,0.25);
+  }
+  #tab-conseils.active::after{display:none;}
+
+  main{max-width:640px;margin:0 auto;padding:20px 16px 40px;}
+  .view{display:none;}
+  .view.active{display:block;animation:fadeIn .25s ease;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  .card{background:var(--navy);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:16px;}
+  .card h2{font-size:16px;margin-bottom:14px;}
+  .card p.hint{font-size:12px;color:var(--slate);margin-top:-8px;margin-bottom:14px;line-height:1.5;}
+
+  .form-row{margin-bottom:14px;}
+  .form-row label{display:flex;justify-content:space-between;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--slate);margin-bottom:7px;}
+  .form-row label .val{color:var(--gold-light);font-family:'IBM Plex Mono',monospace;text-transform:none;letter-spacing:0;}
+  input,select{width:100%;background:var(--navy-light);border:1px solid var(--border);border-radius:8px;color:var(--off-white);padding:10px 12px;font-size:14px;font-family:'Inter',sans-serif;}
+  input[type=range]{padding:0;accent-color:var(--gold);}
+  input:focus,select:focus{outline:none;border-color:var(--gold);}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+
+  .btn{background:var(--gold);color:var(--navy-deep);border:none;padding:12px 20px;border-radius:8px;font-weight:600;font-size:14px;cursor:pointer;width:100%;}
+  .btn:hover{background:var(--gold-light);}
+  .btn.secondary{background:transparent;color:var(--off-white);border:1px solid var(--border);}
+  .btn.small{width:auto;padding:9px 16px;font-size:13px;}
+
+  .results{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0;}
+  .result-box{background:var(--navy-light);border-radius:8px;padding:12px 14px;}
+  .result-box .label{font-size:10px;text-transform:uppercase;color:var(--slate);letter-spacing:.05em;margin-bottom:5px;}
+  .result-box .value{font-family:'Fraunces',serif;font-size:19px;font-weight:600;color:var(--gold-light);}
+  .result-box .value.small{font-size:16px;color:var(--off-white);}
+
+  canvas{max-height:280px;}
+
+  /* Bandeau réglementaire permanent */
+  .compliance-bar{
+    position:fixed;bottom:0;left:0;right:0;z-index:50;
+    background:var(--navy);border-top:1px solid var(--gold);
+    padding:10px 16px;font-size:11px;color:var(--slate);text-align:center;line-height:1.5;
+  }
+  .compliance-bar strong{color:var(--gold-light);}
+
+  /* Écran de consentement bloquant */
+  .gate{
+    position:fixed;inset:0;background:var(--navy-deep);z-index:200;
+    display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto;
+  }
+  .gate-card{max-width:520px;background:var(--navy);border:1px solid var(--border);border-radius:16px;padding:28px 24px;}
+  .gate-card .eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:8px;}
+  .gate-card h2{font-size:22px;margin-bottom:16px;}
+  .gate-card .lead{font-size:13px;color:var(--slate);line-height:1.6;margin-bottom:18px;}
+  .gate-box{background:rgba(180,67,45,0.08);border:1px solid rgba(180,67,45,0.3);border-radius:10px;padding:14px 16px;margin-bottom:14px;font-size:13px;line-height:1.6;}
+  .gate-box strong{color:#E08A78;}
+  .checkbox-row{display:flex;align-items:flex-start;gap:10px;margin-bottom:14px;font-size:13px;line-height:1.5;color:var(--off-white);cursor:pointer;}
+
+  .compare-row{
+    display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--border);
+  }
+  .compare-row:last-child{border-bottom:none;}
+  .compare-row .swatch{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+  .compare-row .name{flex:1;font-size:13px;font-weight:600;}
+  .compare-row input[type=checkbox]{width:auto;flex-shrink:0;}
+  .compare-row .rendement-input{width:64px;flex-shrink:0;text-align:right;padding:6px 8px;font-size:13px;}
+  .compare-row .rendement-suffix{font-size:12px;color:var(--slate);flex-shrink:0;}
+  .compare-table{width:100%;border-collapse:collapse;font-size:12px;}
+  .compare-table th{text-align:left;color:var(--slate);text-transform:uppercase;letter-spacing:.04em;font-size:10px;padding:6px 8px;border-bottom:1px solid var(--border);}
+  .compare-table td{padding:8px;border-bottom:1px solid var(--border);}
+  .compare-table td.mono{font-family:'IBM Plex Mono',monospace;}
+
+  .actu-card{
+    border-bottom:1px solid var(--border);padding:14px 0;
+  }
+  .actu-card:last-child{border-bottom:none;}
+  .actu-card .actu-meta{display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap;}
+  .actu-card .actu-tag{font-size:10px;text-transform:uppercase;letter-spacing:.04em;padding:2px 8px;border-radius:20px;background:rgba(201,162,39,0.14);color:var(--gold-light);}
+  .actu-card .actu-date{font-size:11px;color:var(--slate);font-family:'IBM Plex Mono',monospace;}
+  .actu-card .actu-titre{font-size:14px;font-weight:600;margin-bottom:5px;line-height:1.4;}
+  .actu-card .actu-resume{font-size:12px;color:var(--slate);line-height:1.5;margin-bottom:6px;}
+  .actu-card a{font-size:12px;color:var(--gold-light);text-decoration:none;}
+  .actu-card a:hover{text-decoration:underline;}
+
+  .partner-card{
+    display:flex;gap:14px;align-items:flex-start;border-bottom:1px solid var(--border);padding:16px 0;
+  }
+  .partner-card:last-child{border-bottom:none;}
+  .partner-card img{width:88px;height:88px;border-radius:8px;background:#fff;padding:4px;flex-shrink:0;}
+  .partner-card .info{flex:1;min-width:0;}
+  .partner-card .name{font-weight:600;font-size:14px;margin-bottom:2px;}
+  .partner-card .type{font-size:11px;color:var(--gold-light);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px;}
+  .partner-card .link-row{display:flex;gap:6px;align-items:center;margin-bottom:6px;}
+  .partner-card .link-row input{flex:1;font-size:11px;padding:6px 8px;}
+  .partner-card .link-row button{flex-shrink:0;padding:6px 10px;font-size:11px;}
+  .partner-card .partner-actions{display:flex;gap:8px;}
+  .partner-card .partner-actions button{background:transparent;border:1px solid var(--border);color:var(--off-white);padding:5px 11px;border-radius:6px;font-size:11px;cursor:pointer;}
+  .partner-card .partner-actions button:hover{border-color:var(--gold);color:var(--gold-light);}
+  .checkbox-row input{width:auto;margin-top:2px;flex-shrink:0;}
+
+  /* Modal invitation à contacter */
+  .contact-modal-bg{display:none;position:fixed;inset:0;background:rgba(11,30,61,0.8);z-index:150;align-items:center;justify-content:center;padding:16px;}
+  .contact-modal-bg.active{display:flex;}
+  .contact-modal{background:var(--navy);border:1px solid var(--gold);border-radius:14px;max-width:420px;padding:24px;text-align:center;}
+  .contact-modal .icon{font-size:32px;margin-bottom:10px;}
+  .contact-modal h3{font-size:18px;margin-bottom:10px;}
+  .contact-modal p{font-size:13px;color:var(--slate);line-height:1.6;margin-bottom:18px;}
+  .contact-modal .actions{display:flex;flex-direction:column;gap:8px;}
+
+  .empty{text-align:center;padding:30px 10px;color:var(--slate);font-size:13px;}
+  @media print{
+    .gate,.profile-gate,.tabs,.compliance-bar,.contact-modal-bg{display:none !important;}
+    body{padding-bottom:0;background:#fff;color:#111;}
+    header{border-bottom:2px solid #C9A227;}
+    header .eyebrow{color:#8a6d1a;}
+    .card{background:#fff;border:1px solid #ccc;break-inside:avoid;}
+    .result-box{background:#f4f4f2;}
+    .value,.value.small{color:#111;}
+    .hint{color:#555;}
+    .btn,.btn.secondary{display:none !important;}
+    .view{display:none !important;}
+    .view.active{display:block !important;}
+    canvas{max-height:220px;}
+    main::after{
+      content:'Simulation non-contractuelle et indicative — ne constitue pas un conseil personnalisé. Document généré par le simulateur Silver Capital Management.';
+      display:block;margin-top:20px;padding-top:12px;border-top:1px solid #ccc;font-size:10px;color:#777;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- GATE DE CONSENTEMENT -->
+<div class="gate" id="gate">
+  <div class="gate-card">
+    <div class="eyebrow">Silver Capital Management</div>
+    <h2>Avant de commencer</h2>
+    <div class="gate-box">
+      <strong>Ceci n'est pas un conseil personnalisé.</strong> Ce simulateur est un outil pédagogique et indicatif. Les résultats affichés sont des estimations non-contractuelles, fondées sur des hypothèses que vous choisissez — elles ne constituent ni un engagement de rendement, ni un conseil en investissement au sens de la réglementation applicable aux CGP.
+    </div>
+    <p class="lead">Un conseil réellement adapté à votre situation nécessite un échange direct avec un conseiller du cabinet, incluant l'établissement de votre profil de risque et la remise des documents réglementaires obligatoires (DER, lettre de mission).</p>
+    <div class="gate-box" style="background:rgba(74,124,89,0.08);border-color:rgba(74,124,89,0.3);">
+      <strong style="color:#7FBE94;">Vos données restent privées.</strong> Les informations que vous saisissez restent uniquement sur votre appareil, ne sont transmises à personne, et servent seulement à calculer votre simulation d'épargne et esquisser une stratégie d'investissement future. Elles vous appartiennent pleinement : vous pouvez les supprimer à tout moment depuis l'onglet "Confidentialité", ou en demander la suppression par écrit auprès du cabinet à tout moment.
+    </div>
+    <label class="checkbox-row">
+      <input type="checkbox" id="consent-1">
+      <span>J'ai compris que ce simulateur ne constitue pas un conseil personnalisé et que ses résultats sont indicatifs et non garantis.</span>
+    </label>
+    <label class="checkbox-row">
+      <input type="checkbox" id="consent-2">
+      <span>Je m'engage à contacter le cabinet Silver Capital Management dès lors que mon projet devient concret, afin de bénéficier d'un accompagnement personnalisé avant toute décision.</span>
+    </label>
+    <button class="btn" id="gate-continue" disabled onclick="acceptGate()">Accéder au simulateur</button>
+  </div>
+</div>
+
+<!-- SÉLECTION DE PROFIL -->
+<div class="gate" id="profile-gate" style="display:none;">
+  <div class="gate-card">
+    <div class="eyebrow">Silver Capital Management</div>
+    <h2>Vous êtes plutôt...</h2>
+    <p class="lead">Pour vous proposer les outils les plus pertinents, dites-nous en quelques mots qui vous êtes. Vous pourrez changer d'avis à tout moment depuis l'onglet Données.</p>
+    <button class="btn" style="margin-bottom:10px;" onclick="chooseProfile('particulier')">👤 Un particulier — épargne, retraite, transmission</button>
+    <button class="btn secondary" onclick="chooseProfile('entrepreneur')">🏢 Un entrepreneur / dirigeant — y compris projets de cession</button>
+  </div>
+</div>
+
+<header>
+  <div class="eyebrow">Silver Capital Management · CGP</div>
+  <h1>Simulateur d'épargne &amp; étude patrimoniale</h1>
+  <span id="header-profile-badge" style="display:none;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--gold-light);background:rgba(201,162,39,0.12);padding:3px 10px;border-radius:20px;margin-top:8px;"></span>
+</header>
+
+<div id="install-banner" style="display:none;background:rgba(201,162,39,0.1);border-bottom:1px solid var(--gold);padding:10px 16px;align-items:center;justify-content:space-between;gap:10px;">
+  <span style="font-size:12px;color:var(--off-white);">📲 Installez l'app sur votre écran d'accueil pour un accès direct.</span>
+  <div style="display:flex;gap:6px;flex-shrink:0;">
+    <button class="btn small" onclick="triggerInstall()">Installer</button>
+    <button class="btn small secondary" onclick="dismissInstallBanner()">Plus tard</button>
+  </div>
+</div>
+
+<div class="tabs-wrap">
+  <div class="tabs" role="tablist" aria-label="Navigation de l'application">
+    <div class="tab active" data-view="simulateur" role="tab" aria-label="Simulateur d'épargne">💰 Simulateur</div>
+    <div class="tab" data-view="comparateur" role="tab" aria-label="Comparateur de supports">⚖️ Comparateur</div>
+    <div class="tab" id="tab-conseils" data-view="conseils" role="tab" aria-label="Conseils et actualités">💡 Conseils</div>
+    <div class="tab" data-view="etude" role="tab" aria-label="Étude patrimoniale">📊 Étude</div>
+    <div class="tab" data-view="succession" role="tab" aria-label="Simulateur de succession">🏛️ Succession</div>
+    <div class="tab" id="tab-entrepreneurs" data-view="entrepreneurs" role="tab" aria-label="Espace entrepreneurs" style="display:none;">🛡️ Entrepreneurs</div>
+    <div class="tab" data-view="rdv" role="tab" aria-label="Prendre rendez-vous">📅 RDV</div>
+    <div class="tab" data-view="confidentialite" role="tab" aria-label="Confidentialité et données">🔒 Données</div>
+    <div class="tab" id="tab-partenaires" data-view="partenaires" role="tab" aria-label="Espace partenaires" style="display:none;">🤝 Partenaires</div>
+  </div>
+  <div class="tabs-fade"></div>
+</div>
+
+<main>
+  <!-- SIMULATEUR D'ÉPARGNE -->
+  <div class="view active" id="view-simulateur">
+    <div class="card">
+      <h2>Votre projet d'épargne</h2>
+      <p class="hint">Ajustez les curseurs pour visualiser une trajectoire possible. Les taux proposés sont des hypothèses illustratives — les performances passées ne préjugent pas des performances futures.</p>
+
+      <div class="form-row">
+        <label>Apport initial <span class="val mono" id="lbl-apport">5 000 €</span></label>
+        <input type="range" id="s-apport" min="0" max="100000" step="500" value="5000">
+      </div>
+      <div class="form-row">
+        <label>Versement mensuel <span class="val mono" id="lbl-mensuel">200 €</span></label>
+        <input type="range" id="s-mensuel" min="0" max="3000" step="50" value="200">
+      </div>
+      <div class="form-row">
+        <label>Durée du projet <span class="val mono" id="lbl-duree">15 ans</span></label>
+        <input type="range" id="s-duree" min="1" max="30" step="1" value="15">
+      </div>
+      <div class="form-row">
+        <label>Support envisagé</label>
+        <select id="s-produit">
+          <option value="av">Assurance-vie (fonds euros + UC)</option>
+          <option value="per">PER — Plan d'Épargne Retraite</option>
+          <option value="scpi">SCPI</option>
+          <option value="pea">PEA</option>
+          <option value="ct">Compte-titres</option>
+          <option value="obseques">Contrat obsèques (prévoyance)</option>
+        </select>
+      </div>
+      <div class="form-row" id="obseques-warning" style="display:none;">
+        <div class="gate-box" style="background:rgba(201,162,39,0.08);border-color:rgba(201,162,39,0.3);margin-bottom:0;">
+          Le contrat obsèques est un produit de prévoyance, pas un placement de croissance : son objectif est de constituer un capital garanti dédié aux frais d'obsèques, pas de rechercher du rendement. La simulation ci-dessous n'est donc qu'indicative de l'effort d'épargne nécessaire.
+        </div>
+      </div>
+      <div id="av-fiscalite-fields" style="display:none;">
+        <div class="form-grid">
+          <div class="form-row">
+            <label>Ancienneté actuelle du contrat <span class="val mono" id="lbl-anciennete">0 an</span></label>
+            <input type="range" id="s-anciennete" min="0" max="30" step="1" value="0">
+          </div>
+          <div class="form-row">
+            <label>Situation fiscale</label>
+            <select id="s-situation">
+              <option value="seul">Célibataire</option>
+              <option value="couple">Couple (imposition commune)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>Hypothèse de rendement annuel <span class="val mono" id="lbl-rendement">3,5 %</span></label>
+        <input type="range" id="s-rendement" min="0.5" max="8" step="0.1" value="3.5">
+        <p class="hint" style="margin-top:8px;margin-bottom:0;" id="hint-rendement"></p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Projection indicative</h2>
+      <canvas id="chart-simulateur"></canvas>
+      <div class="results">
+        <div class="result-box"><div class="label">Capital versé</div><div class="value small mono" id="res-verse">—</div></div>
+        <div class="result-box"><div class="label">Valorisation estimée</div><div class="value mono" id="res-final">—</div></div>
+        <div class="result-box"><div class="label">Gain estimé (indicatif)</div><div class="value small mono" id="res-gain">—</div></div>
+        <div class="result-box"><div class="label">Effort d'épargne total</div><div class="value small mono" id="res-effort">—</div></div>
+      </div>
+      <p class="hint" style="margin-top:4px;">Simulation non-contractuelle. Frais de gestion et aléas de marché non intégrés — un conseiller peut affiner ce calcul lors d'un échange personnalisé.</p>
+      <button class="btn secondary" style="margin-top:12px;" onclick="exportSimulateurPDF()">📄 Exporter en PDF</button>
+    </div>
+
+    <div class="card" id="av-fiscalite-card" style="display:none;">
+      <h2>Fiscalité estimée en cas de rachat — assurance-vie</h2>
+      <p class="hint">Estimation à titre indicatif, sur la base des règles actuelles (prélèvement forfaitaire unique + prélèvements sociaux). Calcul simplifié sur la totalité du gain — un rachat partiel réel est calculé au prorata. Sous réserve de la loi de finances en vigueur au moment du rachat.</p>
+      <div class="results">
+        <div class="result-box"><div class="label">Ancienneté au terme</div><div class="value small mono" id="fisc-anciennete">—</div></div>
+        <div class="result-box"><div class="label">Régime applicable</div><div class="value small mono" id="fisc-regime">—</div></div>
+        <div class="result-box"><div class="label">Fiscalité estimée</div><div class="value small mono" id="fisc-montant">—</div></div>
+        <div class="result-box"><div class="label">Net estimé après fiscalité</div><div class="value mono" id="fisc-net">—</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPARATEUR -->
+  <div class="view" id="view-comparateur">
+    <div class="card">
+      <h2>Comparateur multi-supports</h2>
+      <p class="hint">Comparez jusqu'à 3 supports sur les mêmes paramètres de versement. Les hypothèses de rendement sont pré-remplies à titre illustratif — ajustez-les selon vos échanges avec le cabinet.</p>
+
+      <div class="form-row">
+        <label>Apport initial <span class="val mono" id="lbl-c-apport">5 000 €</span></label>
+        <input type="range" id="c-apport" min="0" max="100000" step="500" value="5000">
+      </div>
+      <div class="form-row">
+        <label>Versement mensuel <span class="val mono" id="lbl-c-mensuel">200 €</span></label>
+        <input type="range" id="c-mensuel" min="0" max="3000" step="50" value="200">
+      </div>
+      <div class="form-row">
+        <label>Durée du projet <span class="val mono" id="lbl-c-duree">15 ans</span></label>
+        <input type="range" id="c-duree" min="1" max="30" step="1" value="15">
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Supports à comparer <span class="hint" style="margin:0;text-transform:none;">(3 maximum)</span></h2>
+      <div id="comparateur-checklist"></div>
+    </div>
+
+    <div class="card">
+      <h2>Résultat comparatif</h2>
+      <canvas id="chart-comparateur"></canvas>
+      <div id="comparateur-table" style="margin-top:14px;"></div>
+      <p class="hint" style="margin-top:10px;">Simulation non-contractuelle. Chaque support a des caractéristiques propres (risque, liquidité, fiscalité) qui ne se résument pas au seul rendement affiché ici — un point avec le cabinet permet de les mettre en perspective avec votre situation.</p>
+      <button class="btn secondary" style="margin-top:12px;" onclick="exportComparateurPDF()">📄 Exporter en PDF</button>
+    </div>
+
+    <div class="card" style="border:1px solid var(--gold);background:linear-gradient(180deg, rgba(201,162,39,0.09), rgba(20,40,80,0.4));">
+      <button class="btn" onclick="switchTab('rdv')">Comparer ces supports avec un conseiller</button>
+    </div>
+  </div>
+
+  <!-- CONSEILS -->
+  <div class="view" id="view-conseils">
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
+        <span style="font-size:22px;">📰</span>
+        <h2 style="margin-bottom:0;">Actualités patrimoniales</h2>
+      </div>
+      <p class="hint" style="margin-bottom:14px;">Sélection tenue à jour par le cabinet — pas de flux automatique, chaque actualité est vérifiée avant publication pour garantir son exactitude. <span id="actualites-maj"></span></p>
+      <div id="actualites-list"></div>
+    </div>
+
+    <div class="card" style="border:1px solid var(--gold);background:linear-gradient(180deg, rgba(201,162,39,0.09), rgba(20,40,80,0.4));">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+        <span style="font-size:22px;">💡</span>
+        <h2 style="margin-bottom:0;">Repères généraux à connaître</h2>
+      </div>
+      <p class="hint" style="margin-bottom:14px;">En lien avec votre simulation en cours dans l'onglet Simulateur. Ces points sont génériques et pédagogiques — ils ne tiennent pas compte de votre situation réelle (autres revenus, régime matrimonial, objectifs de transmission...) et ne remplacent pas un échange avec un conseiller.</p>
+      <div id="reperes-list"></div>
+      <button class="btn" style="margin-top:16px;" onclick="switchTab('rdv')">Affiner ces repères avec un conseiller</button>
+    </div>
+  </div>
+
+  <!-- ÉTUDE PATRIMONIALE -->
+  <div class="view" id="view-etude">
+    <div class="card">
+      <h2>Votre situation patrimoniale</h2>
+      <p class="hint">Renseignez vos actifs et passifs pour visualiser votre patrimoine net actuel. Ces informations restent uniquement sur votre appareil.</p>
+
+      <div class="form-grid">
+        <div class="form-row">
+          <label>Immobilier (valeur nette)</label>
+          <input type="number" id="e-immo" min="0" placeholder="Ex: 250000">
+        </div>
+        <div class="form-row">
+          <label>Épargne financière</label>
+          <input type="number" id="e-fin" min="0" placeholder="Ex: 30000">
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-row">
+          <label>Patrimoine professionnel</label>
+          <input type="number" id="e-pro" min="0" placeholder="Ex: 0">
+        </div>
+        <div class="form-row">
+          <label>Autres actifs</label>
+          <input type="number" id="e-autres" min="0" placeholder="Ex: 5000">
+        </div>
+      </div>
+      <div class="form-row">
+        <label>Crédits restants dus (total)</label>
+        <input type="number" id="e-dettes" min="0" placeholder="Ex: 120000">
+      </div>
+      <div class="form-row">
+        <label>Capacité d'épargne mensuelle</label>
+        <input type="number" id="e-capacite" min="0" placeholder="Ex: 400">
+      </div>
+      <button class="btn" onclick="renderEtude()">Générer l'étude visuelle</button>
+    </div>
+
+    <div class="card" id="etude-results" style="display:none;">
+      <h2>Répartition du patrimoine</h2>
+      <canvas id="chart-repartition"></canvas>
+      <div class="results">
+        <div class="result-box"><div class="label">Actif total</div><div class="value small mono" id="e-res-actif">—</div></div>
+        <div class="result-box"><div class="label">Passif total</div><div class="value small mono" id="e-res-passif">—</div></div>
+        <div class="result-box" style="grid-column:span 2;"><div class="label">Patrimoine net</div><div class="value mono" id="e-res-net">—</div></div>
+      </div>
+    </div>
+
+    <div class="card" id="etude-projection" style="display:none;">
+      <h2>Projection à 10 ans (indicative)</h2>
+      <canvas id="chart-projection"></canvas>
+      <p class="hint" style="margin-top:10px;margin-bottom:0;">Projection simplifiée basée sur votre capacité d'épargne actuelle, hors valorisation ou dévalorisation des actifs existants. Une étude complète intègre fiscalité, régime matrimonial et objectifs de transmission — à construire ensemble.</p>
+      <button class="btn secondary" style="margin-top:12px;" onclick="exportEtudePDF()">📄 Exporter en PDF</button>
+    </div>
+  </div>
+
+  <!-- SUCCESSION -->
+  <div class="view" id="view-succession">
+    <div class="card">
+      <h2>Simulateur de droits de succession</h2>
+      <p class="hint">Estimation indicative sur la base du barème 2026, inchangé par la dernière loi de finances. Calcul simplifié par héritier — une succession réelle dépend aussi du régime matrimonial, de la présence d'un conjoint, du démembrement et des donations antérieures.</p>
+
+      <div class="form-row">
+        <label>Lien de parenté avec le défunt</label>
+        <select id="su-lien">
+          <option value="conjoint">Conjoint ou partenaire de PACS (exonéré)</option>
+          <option value="enfant" selected>Enfant, petit-enfant ou parent (ligne directe)</option>
+          <option value="fratrie">Frère ou sœur</option>
+          <option value="neveu">Neveu ou nièce</option>
+          <option value="autre">Autre lien / tiers</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>Part successorale reçue (avant abattement)</label>
+        <input type="number" id="su-part" min="0" placeholder="Ex: 250000">
+      </div>
+      <div class="form-grid">
+        <div class="form-row">
+          <label>Donations de - de 15 ans déjà reçues</label>
+          <input type="number" id="su-donations" min="0" placeholder="Ex: 0" value="0">
+        </div>
+        <div class="form-row">
+          <label style="display:flex;align-items:center;gap:8px;margin-top:6px;">
+            <input type="checkbox" id="su-handicap" style="width:auto;">
+            <span style="text-transform:none;font-size:13px;color:var(--off-white);letter-spacing:0;">Héritier en situation de handicap</span>
+          </label>
+        </div>
+      </div>
+      <button class="btn" onclick="renderSuccession()">Calculer les droits de succession</button>
+    </div>
+
+    <div class="card" id="succession-results" style="display:none;">
+      <h2>Résultat estimé</h2>
+      <div class="results">
+        <div class="result-box"><div class="label">Abattement appliqué</div><div class="value small mono" id="su-res-abattement">—</div></div>
+        <div class="result-box"><div class="label">Part taxable</div><div class="value small mono" id="su-res-taxable">—</div></div>
+        <div class="result-box"><div class="label">Droits de succession estimés</div><div class="value mono" id="su-res-droits">—</div></div>
+        <div class="result-box"><div class="label">Montant net estimé reçu</div><div class="value small mono" id="su-res-net">—</div></div>
+      </div>
+      <p class="hint" style="margin-top:4px;" id="su-res-taux"></p>
+      <button class="btn secondary" style="margin-top:12px;" onclick="exportSuccessionPDF()">📄 Exporter en PDF</button>
+    </div>
+
+    <div class="card" style="border:1px solid var(--gold);background:linear-gradient(180deg, rgba(201,162,39,0.09), rgba(20,40,80,0.4));">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+        <span style="font-size:22px;">💡</span>
+        <h2 style="margin-bottom:0;">Leviers d'anticipation à connaître</h2>
+      </div>
+      <p class="hint" style="margin-bottom:12px;">— <strong style="color:var(--off-white);">Assurance-vie hors succession.</strong> Les primes versées avant 70 ans bénéficient d'un abattement de 152 500 € par bénéficiaire, en plus des abattements de succession classiques.</p>
+      <p class="hint" style="margin-bottom:12px;">— <strong style="color:var(--off-white);">Donations anticipées.</strong> L'abattement de 100 000 € par parent et par enfant se reconstitue tous les 15 ans — donner tôt permet de le mobiliser plusieurs fois.</p>
+      <p class="hint" style="margin-bottom:0;">— <strong style="color:var(--off-white);">Transmission d'entreprise.</strong> Le Pacte Dutreil peut réduire la base taxable de 75% pour une entreprise transmise, sous conditions d'engagement de conservation.</p>
+      <button class="btn" style="margin-top:16px;" onclick="switchTab('rdv')">Anticiper ma transmission avec un conseiller</button>
+    </div>
+  </div>
+
+  <!-- ENTREPRENEURS -->
+  <div class="view" id="view-entrepreneurs">
+    <div class="card">
+      <h2>Garantie de passif — cession d'entreprise</h2>
+      <p class="hint" style="margin-bottom:12px;">Vous cédez ou envisagez de céder votre entreprise ? La garantie d'actif et de passif (GAP) est une clause contractuelle par laquelle le cédant s'engage à indemniser l'acquéreur en cas de passif non révélé au moment de la vente (redressement fiscal, litige, dette antérieure non déclarée...).</p>
+      <p class="hint" style="margin-bottom:12px;">Cette garantie engage votre patrimoine personnel pendant la durée prévue au contrat (souvent plusieurs années après la vente). Une <strong style="color:var(--off-white);">assurance de garantie de passif</strong> (ou assurance "W&amp;I" pour les opérations plus importantes) permet de transférer ce risque à un assureur plutôt que de le porter seul.</p>
+      <div class="gate-box" style="background:rgba(201,162,39,0.08);border-color:rgba(201,162,39,0.3);">
+        Ce sujet ne se prête pas à une simulation chiffrée générique : le coût et l'étendue de la garantie dépendent entièrement des spécificités de votre opération (montant de cession, secteur, historique de l'entreprise, négociation avec l'acquéreur). Un point avec le cabinet permet d'évaluer précisément votre exposition.
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Points clés à anticiper</h2>
+      <p class="hint" style="margin-bottom:10px;">— Le plafond et la durée de la garantie sont négociables avant la signature, pas après.</p>
+      <p class="hint" style="margin-bottom:10px;">— Une garantie de garantie de passif (contre-garantie bancaire ou séquestre) peut être exigée par l'acquéreur en complément.</p>
+      <p class="hint" style="margin-bottom:10px;">— L'assurance de garantie de passif se souscrit généralement avant la signature définitive : anticiper le sujet tôt dans le process de cession est déterminant.</p>
+      <p class="hint" style="margin-bottom:0;">— Ce sujet s'articule souvent avec votre stratégie patrimoniale globale post-cession (remploi des fonds, structuration de votre nouveau patrimoine).</p>
+      <button class="btn" style="margin-top:16px;" onclick="goToRdvWithSujet('Garantie de passif (cession entreprise)')">Échanger sur mon projet de cession</button>
+    </div>
+  </div>
+
+  <!-- RENDEZ-VOUS -->
+
+  <div class="view" id="view-rdv">
+    <div class="card" id="calendly-card" style="display:none;">
+      <h2>Réserver un créneau</h2>
+      <p class="hint">Disponibilités en temps réel du cabinet.</p>
+      <div id="calendly-embed-container" style="min-height:600px;"></div>
+      <button class="btn secondary" style="margin-top:10px;" onclick="toggleCalendlyForm()">Utiliser le formulaire classique à la place</button>
+    </div>
+
+    <div class="card" id="rdv-confirmation" style="display:none;border:1px solid var(--gold);background:linear-gradient(180deg, rgba(201,162,39,0.09), rgba(20,40,80,0.4));">
+      <h2>✅ Demande envoyée</h2>
+      <p class="hint" style="margin-bottom:12px;">Votre application email s'est ouverte avec le message pré-rempli. Pendant que vous confirmez l'envoi, ajoutez le créneau souhaité à votre propre agenda :</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a class="btn secondary" id="btn-add-google-cal" href="#" target="_blank" rel="noopener">📅 Ajouter à Google Agenda</a>
+        <button class="btn secondary" onclick="downloadIcs()">📥 Télécharger le fichier .ics</button>
+      </div>
+    </div>
+
+    <div class="card" id="rdv-form-card">
+      <h2>Prendre rendez-vous</h2>
+      <p class="hint">Sur la base de votre simulation, échangeons pour affiner votre stratégie avec les documents réglementaires appropriés.</p>
+
+      <div class="form-row">
+        <label>Nom et prénom *</label>
+        <input type="text" id="r-nom" placeholder="Votre nom">
+      </div>
+      <div class="form-grid">
+        <div class="form-row">
+          <label>Email *</label>
+          <input type="email" id="r-email" placeholder="vous@exemple.fr">
+        </div>
+        <div class="form-row">
+          <label>Téléphone</label>
+          <input type="tel" id="r-tel" placeholder="06 12 34 56 78">
+        </div>
+      </div>
+      <div class="form-row">
+        <label>Sujet du rendez-vous</label>
+        <select id="r-sujet">
+          <option>Étude patrimoniale complète</option>
+          <option>Simulation d'épargne — suite</option>
+          <option>Projet retraite / PER</option>
+          <option>Transmission / succession</option>
+          <option>Contrat obsèques / prévoyance</option>
+          <option>Garantie de passif (cession entreprise)</option>
+          <option>Autre sujet</option>
+        </select>
+      </div>
+      <div class="form-grid">
+        <div class="form-row">
+          <label>1er créneau souhaité</label>
+          <input type="datetime-local" id="r-creneau1">
+        </div>
+        <div class="form-row">
+          <label>2ᵉ créneau souhaité</label>
+          <input type="datetime-local" id="r-creneau2">
+        </div>
+      </div>
+      <div class="form-row">
+        <label>Message (facultatif)</label>
+        <input type="text" id="r-message" placeholder="Précisez votre besoin si vous le souhaitez">
+      </div>
+      <button class="btn" onclick="submitRdv()">Envoyer ma demande de rendez-vous</button>
+      <p class="hint" style="margin-top:10px;margin-bottom:0;">L'envoi ouvre votre application email avec un message pré-rempli à destination du cabinet. Votre demande reste aussi enregistrée ci-dessous, sur cet appareil uniquement.</p>
+    </div>
+
+    <div class="card">
+      <h2>Mes demandes de rendez-vous</h2>
+      <div id="rdv-list"></div>
+      <div class="empty" id="rdv-empty">Aucune demande envoyée pour le moment.</div>
+    </div>
+  </div>
+
+  <!-- CONFIDENTIALITÉ -->
+  <div class="view" id="view-confidentialite">
+    <div class="card">
+      <h2>Vos données vous appartiennent</h2>
+      <p class="hint" style="margin-bottom:12px;">— <strong style="color:var(--off-white);">Confidentialité totale.</strong> Tout ce que vous saisissez dans le simulateur et l'étude patrimoniale reste stocké uniquement sur votre appareil (téléphone, tablette, ordinateur). Rien n'est envoyé à un serveur, ni consulté par le cabinet, tant que vous ne le décidez pas vous-même.</p>
+      <p class="hint" style="margin-bottom:12px;">— <strong style="color:var(--off-white);">Finalité des données.</strong> Les informations que vous renseignez (apport, versements, patrimoine, dettes...) servent uniquement à calculer votre simulation d'épargne et à esquisser une stratégie d'investissement future. Elles ne sont utilisées à aucune autre fin.</p>
+      <p class="hint" style="margin-bottom:12px;">— <strong style="color:var(--off-white);">Propriété pleine et entière.</strong> Ces données restent votre propriété. Vous pouvez les supprimer à tout instant depuis cette page. Si vous avez transmis des informations au cabinet par un autre moyen (email, rendez-vous), vous pouvez également en demander la suppression à tout moment, par simple courrier ou email adressé au cabinet.</p>
+      <p class="hint" style="margin-bottom:0;">— <strong style="color:var(--off-white);">Vos droits.</strong> Conformément à la réglementation sur la protection des données, vous disposez d'un droit d'accès, de rectification, d'opposition et d'effacement sur toute donnée que le cabinet pourrait détenir vous concernant.</p>
+    </div>
+
+    <div class="card">
+      <h2>Supprimer mes données</h2>
+      <p class="hint">Cette action efface définitivement, sur cet appareil, votre historique de simulation et vos demandes de rendez-vous enregistrées localement. Cette suppression est immédiate et irréversible.</p>
+      <button class="btn secondary" onclick="deleteAllLocalData()">🗑 Supprimer toutes mes données locales</button>
+    </div>
+
+    <div class="card">
+      <h2>Votre profil</h2>
+      <p class="hint">Profil actuel : <strong style="color:var(--gold-light);" id="profile-current-label">—</strong></p>
+      <button class="btn secondary" onclick="changeProfile()">Changer de profil</button>
+    </div>
+
+    <div class="card">
+      <h2>Demande de suppression écrite</h2>
+      <p class="hint">Pour toute donnée transmise directement au cabinet (par email ou lors d'un rendez-vous), adressez votre demande de suppression par écrit :</p>
+      <a class="btn secondary" href="mailto:contact@silvercapitalmanagement.fr?subject=Demande%20de%20suppression%20de%20mes%20données">📧 Rédiger ma demande de suppression</a>
+    </div>
+  </div>
+
+  <!-- PARTENAIRES (réservé au cabinet — accessible uniquement via ?admin=1) -->
+  <div class="view" id="view-partenaires">
+    <div class="card" style="border:1px solid var(--gold);">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+        <span style="font-size:22px;">🤝</span>
+        <h2 style="margin-bottom:0;">Espace partenaires</h2>
+      </div>
+      <p class="hint">Espace réservé au cabinet, accessible uniquement via le lien contenant <span class="mono">?admin=1</span>. Les clients qui ouvrent l'app normalement ne voient jamais cet onglet.</p>
+    </div>
+
+    <div class="card">
+      <h2>URL de base de l'application</h2>
+      <p class="hint">À renseigner une fois l'app déployée (ex: Netlify). Sert à générer les liens et QR codes partenaires.</p>
+      <div class="form-row">
+        <input type="text" id="pa-base-url" placeholder="https://simulateur-silvercapital.netlify.app">
+      </div>
+      <button class="btn secondary" onclick="savePartnerBaseUrl()">Enregistrer</button>
+    </div>
+
+    <div class="card">
+      <h2>Synchronisation calendrier (optionnel)</h2>
+      <p class="hint">Si tu as un compte Calendly connecté à ton agenda réel, colle ton lien ici : l'onglet RDV affichera tes disponibilités en temps réel au lieu du formulaire classique. Laisse vide pour garder le formulaire.</p>
+      <div class="form-row">
+        <input type="text" id="pa-calendly-url" placeholder="https://calendly.com/ton-nom/rdv-patrimonial">
+      </div>
+      <button class="btn secondary" onclick="saveCalendlyUrl()">Enregistrer</button>
+    </div>
+
+    <div class="card">
+      <h2>Ajouter un partenaire</h2>
+      <div class="form-grid">
+        <div class="form-row">
+          <label>Nom du partenaire</label>
+          <input type="text" id="pa-nom" placeholder="Ex: Notaire Dupont">
+        </div>
+        <div class="form-row">
+          <label>Type</label>
+          <select id="pa-type">
+            <option>Avocat</option>
+            <option>Notaire</option>
+            <option>Expert-comptable</option>
+            <option>Club sportif / loisirs</option>
+            <option>Autre</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>Identifiant du lien (généré automatiquement, modifiable)</label>
+        <input type="text" id="pa-slug" placeholder="notaire-dupont">
+      </div>
+      <button class="btn" onclick="addPartner()">Ajouter ce partenaire</button>
+    </div>
+
+    <div class="card">
+      <h2>Partenaires enregistrés</h2>
+      <div id="partenaires-list"></div>
+      <div class="empty" id="partenaires-empty">Aucun partenaire enregistré pour le moment.</div>
+    </div>
+  </div>
+</main>
+
+<!-- MODAL INVITATION À CONTACTER -->
+<div class="contact-modal-bg" id="contact-modal-bg">
+  <div class="contact-modal">
+    <div class="icon">🤝</div>
+    <h3>Votre projet prend forme</h3>
+    <p>Votre simulation atteint un niveau où un échange personnalisé avec le cabinet aurait du sens — pour valider la faisabilité, la fiscalité et les supports les plus adaptés à votre situation réelle.</p>
+    <div class="actions">
+      <button class="btn" onclick="goToRdvFromModal()">📅 Prendre rendez-vous</button>
+      <button class="btn secondary" onclick="closeContactModal()">Continuer ma simulation</button>
+    </div>
+  </div>
+</div>
+
+<div class="compliance-bar">
+  <strong>Simulateur non-contractuel.</strong> Aucun conseil personnalisé n'est délivré via cet outil — contactez Silver Capital Management pour un accompagnement adapté à votre situation.
+</div>
+
+<script>
+// ---------- PWA : service worker + bouton d installation ----------
+if('serviceWorker' in navigator){
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js').catch(function(err){
+      console.log('Service worker non enregistré (normal en aperçu local) :', err.message);
+    });
+  });
+}
+let deferredInstallPrompt = null;
+const INSTALL_DISMISSED_KEY = 'sim-install-dismissed-v1';
+window.addEventListener('beforeinstallprompt', function(event){
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  if(!localStorage.getItem(INSTALL_DISMISSED_KEY)){
+    document.getElementById('install-banner').style.display = 'flex';
+  }
+});
+function triggerInstall(){
+  document.getElementById('install-banner').style.display = 'none';
+  if(!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  deferredInstallPrompt.userChoice.then(function(){ deferredInstallPrompt = null; });
+}
+function dismissInstallBanner(){
+  document.getElementById('install-banner').style.display = 'none';
+  localStorage.setItem(INSTALL_DISMISSED_KEY, '1');
+}
+
+// ---------- Détection des paramètres URL (origine partenaire + mode admin) ----------
+const PARTNER_SOURCE_KEY = 'sim-partner-source-v1';
+const PARTENAIRES_KEY = 'sim-partenaires-v1';
+const BASE_URL_KEY = 'sim-base-url-v1';
+const urlParams = new URLSearchParams(window.location.search);
+const isAdminMode = urlParams.get('admin') === '1';
+const incomingPartnerSlug = urlParams.get('p');
+if(incomingPartnerSlug){
+  localStorage.setItem(PARTNER_SOURCE_KEY, incomingPartnerSlug);
+}
+function getPartnerSource(){
+  return localStorage.getItem(PARTNER_SOURCE_KEY) || '';
+}
+
+// ---------- Gate de consentement ----------
+const GATE_KEY = 'sim-epargne-consent-v1';
+const PROFILE_KEY = 'sim-user-profile-v1';
+function initGate(){
+  if(isAdminMode){
+    document.getElementById('gate').style.display = 'none';
+    document.getElementById('profile-gate').style.display = 'none';
+    document.getElementById('tab-partenaires').style.display = '';
+    switchTab('partenaires');
+    renderPartenaires();
+    return;
+  }
+  if(localStorage.getItem(GATE_KEY) === 'accepted'){
+    document.getElementById('gate').style.display = 'none';
+    maybeShowProfileGate();
+  }
+  document.getElementById('consent-1').addEventListener('change', updateGateBtn);
+  document.getElementById('consent-2').addEventListener('change', updateGateBtn);
+}
+function updateGateBtn(){
+  const ok = document.getElementById('consent-1').checked && document.getElementById('consent-2').checked;
+  document.getElementById('gate-continue').disabled = !ok;
+}
+function acceptGate(){
+  localStorage.setItem(GATE_KEY, 'accepted');
+  document.getElementById('gate').style.display = 'none';
+  maybeShowProfileGate();
+}
+initGate();
+
+// ---------- Sélection de profil ----------
+function maybeShowProfileGate(){
+  const profile = localStorage.getItem(PROFILE_KEY);
+  if(profile){
+    applyProfile(profile);
+  }else{
+    document.getElementById('profile-gate').style.display = 'flex';
+  }
+}
+function chooseProfile(profile){
+  localStorage.setItem(PROFILE_KEY, profile);
+  document.getElementById('profile-gate').style.display = 'none';
+  applyProfile(profile);
+}
+function applyProfile(profile){
+  const tabEntrepreneurs = document.getElementById('tab-entrepreneurs');
+  if(profile === 'entrepreneur'){
+    tabEntrepreneurs.style.display = '';
+    switchTab('entrepreneurs');
+  }else{
+    tabEntrepreneurs.style.display = 'none';
+    switchTab('simulateur');
+  }
+  updateProfileLabel();
+}
+function changeProfile(){
+  localStorage.removeItem(PROFILE_KEY);
+  document.getElementById('profile-gate').style.display = 'flex';
+  updateProfileLabel();
+}
+function updateProfileLabel(){
+  const el = document.getElementById('profile-current-label');
+  const profile = localStorage.getItem(PROFILE_KEY);
+  const label = profile === 'entrepreneur' ? 'Entrepreneur / dirigeant' : (profile === 'particulier' ? 'Particulier' : 'Non renseigné');
+  if(el) el.textContent = label;
+
+  const badge = document.getElementById('header-profile-badge');
+  if(badge){
+    if(profile){
+      badge.textContent = (profile === 'entrepreneur' ? '🏢 ' : '👤 ') + label;
+      badge.style.display = 'inline-block';
+    }else{
+      badge.style.display = 'none';
+    }
+  }
+}
+
+// ---------- Navigation onglets ----------
+function switchTab(view){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t.dataset.view===view));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active', v.id==='view-'+view));
+  window.scrollTo({top:0, behavior:'instant'});
+}
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.addEventListener('click', ()=> switchTab(tab.dataset.view));
+});
+
+// ---------- Modal invitation à contacter ----------
+let contactModalShown = false;
+function maybeShowContactModal(valorisation){
+  if(contactModalShown) return;
+  if(valorisation >= 50000){
+    contactModalShown = true;
+    document.getElementById('contact-modal-bg').classList.add('active');
+  }
+}
+function closeContactModal(){
+  document.getElementById('contact-modal-bg').classList.remove('active');
+}
+function goToRdvFromModal(){
+  closeContactModal();
+  switchTab('rdv');
+}
+function goToRdvWithSujet(sujet){
+  switchTab('rdv');
+  const select = document.getElementById('r-sujet');
+  if([...select.options].some(o=>o.value===sujet || o.text===sujet)){
+    select.value = sujet;
+  }
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+// ---------- Simulateur d'épargne ----------
+const PRODUIT_HINTS = {
+  av:'Assurance-vie : fonds euros historiquement autour de 2 à 3 %, unités de compte plus volatiles selon les marchés.',
+  per:'PER : logique long terme pour la retraite, avantage fiscal possible selon la situation, sortie encadrée.',
+  scpi:'SCPI : rendement historique souvent cité autour de 4 à 5 %, mais liquidité réduite et frais à intégrer.',
+  pea:'PEA : exposition actions, potentiel de performance et de perte plus élevé, horizon recommandé 5 ans et plus.',
+  ct:'Compte-titres : flexibilité maximale, fiscalité moins avantageuse comparée à une enveloppe dédiée.',
+  obseques:'Contrat obsèques : capital garanti et sécurisé, faible recherche de rendement — vocation de prévoyance plutôt que de placement.'
+};
+
+let chartSimulateur = null;
+
+function formatEuros(n){
+  return Math.round(n).toLocaleString('fr-FR') + ' €';
+}
+
+// ---------- Comparateur multi-supports ----------
+const PRODUITS_COMPARATEUR = {
+  av:      { label:'Assurance-vie',        rendement:3.0, color:'#C9A227' },
+  per:     { label:'PER',                  rendement:3.5, color:'#7FBE94' },
+  scpi:    { label:'SCPI',                 rendement:4.5, color:'#E4C65A' },
+  pea:     { label:'PEA',                  rendement:5.0, color:'#8391A8' },
+  ct:      { label:'Compte-titres',        rendement:4.0, color:'#D98A6E' },
+  obseques:{ label:'Contrat obsèques',     rendement:1.0, color:'#6C8EBF' }
+};
+const MAX_COMPARAISON = 3;
+let chartComparateur = null;
+
+function calculerProjection(apport, mensuel, duree, rendementPct){
+  const rendement = rendementPct / 100;
+  const tauxMensuel = rendement / 12;
+  const labels = [];
+  const dataVerse = [];
+  const dataValorise = [];
+  let capital = apport;
+  let verse = apport;
+  for(let annee = 0; annee <= duree; annee++){
+    labels.push('An ' + annee);
+    dataVerse.push(Math.round(verse));
+    dataValorise.push(Math.round(capital));
+    if(annee < duree){
+      for(let m=0; m<12; m++){
+        capital = capital * (1+tauxMensuel) + mensuel;
+        verse += mensuel;
+      }
+    }
+  }
+  return { labels, dataVerse, dataValorise };
+}
+
+function initComparateurChecklist(){
+  const container = document.getElementById('comparateur-checklist');
+  const defaultSelected = ['av','scpi','pea'];
+  container.innerHTML = Object.keys(PRODUITS_COMPARATEUR).map(key=>{
+    const p = PRODUITS_COMPARATEUR[key];
+    const checked = defaultSelected.includes(key) ? 'checked' : '';
+    return `<div class="compare-row">
+      <input type="checkbox" id="cmp-check-${key}" data-key="${key}" ${checked} onchange="onCompareCheckChange(this)">
+      <span class="swatch" style="background:${p.color};"></span>
+      <span class="name">${p.label}</span>
+      <input type="number" class="rendement-input" id="cmp-rate-${key}" value="${p.rendement}" step="0.1" min="0" max="10" onchange="renderComparateur()">
+      <span class="rendement-suffix">%/an</span>
+    </div>`;
+  }).join('');
+}
+
+function onCompareCheckChange(checkbox){
+  const checkedCount = document.querySelectorAll('#comparateur-checklist input[type=checkbox]:checked').length;
+  if(checkedCount > MAX_COMPARAISON){
+    checkbox.checked = false;
+    alert('Vous pouvez comparer 3 supports maximum à la fois.');
+    return;
+  }
+  renderComparateur();
+}
+
+function renderComparateur(){
+  const apport = Number(document.getElementById('c-apport').value);
+  const mensuel = Number(document.getElementById('c-mensuel').value);
+  const duree = Number(document.getElementById('c-duree').value);
+
+  document.getElementById('lbl-c-apport').textContent = formatEuros(apport);
+  document.getElementById('lbl-c-mensuel').textContent = formatEuros(mensuel);
+  document.getElementById('lbl-c-duree').textContent = duree + ' an' + (duree>1?'s':'');
+
+  const selectedKeys = Object.keys(PRODUITS_COMPARATEUR).filter(key=>{
+    const cb = document.getElementById('cmp-check-' + key);
+    return cb && cb.checked;
+  });
+
+  const datasets = [];
+  const rows = [];
+  let sharedLabels = [];
+
+  selectedKeys.forEach(key=>{
+    const p = PRODUITS_COMPARATEUR[key];
+    const rate = Number(document.getElementById('cmp-rate-' + key).value);
+    const proj = calculerProjection(apport, mensuel, duree, rate);
+    sharedLabels = proj.labels;
+    datasets.push({
+      label: p.label,
+      data: proj.dataValorise,
+      borderColor: p.color,
+      backgroundColor: p.color + '20',
+      fill:false, tension:0.25, pointRadius:0
+    });
+    const finalValo = proj.dataValorise[proj.dataValorise.length-1];
+    const finalVerse = proj.dataVerse[proj.dataVerse.length-1];
+    rows.push({label:p.label, rate, finalVerse, finalValo, gain: finalValo - finalVerse});
+  });
+
+  if(selectedKeys.length === 0){
+    document.getElementById('comparateur-table').innerHTML = '<p class="hint">Sélectionnez au moins un support pour afficher la comparaison.</p>';
+  }else{
+    document.getElementById('comparateur-table').innerHTML = `
+      <table class="compare-table">
+        <thead><tr><th>Support</th><th>Rendement</th><th>Versé</th><th>Estimé</th><th>Gain</th></tr></thead>
+        <tbody>
+          ${rows.map(r=>`<tr>
+            <td>${r.label}</td>
+            <td class="mono">${r.rate.toLocaleString('fr-FR',{minimumFractionDigits:1}).replace('.',',')} %</td>
+            <td class="mono">${formatEuros(r.finalVerse)}</td>
+            <td class="mono" style="color:var(--gold-light);">${formatEuros(r.finalValo)}</td>
+            <td class="mono">${formatEuros(r.gain)}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>`;
+  }
+
+  const ctx = document.getElementById('chart-comparateur').getContext('2d');
+  if(chartComparateur) chartComparateur.destroy();
+  chartComparateur = new Chart(ctx, {
+    type:'line',
+    data:{ labels: sharedLabels, datasets },
+    options:{
+      responsive:true,
+      plugins:{legend:{labels:{color:'#F5F3EE',font:{size:11}}}},
+      scales:{
+        x:{ticks:{color:'#8391A8',font:{size:10}},grid:{color:'rgba(245,243,238,0.05)'}},
+        y:{ticks:{color:'#8391A8',font:{size:10},callback:v=>(v/1000)+'k€'},grid:{color:'rgba(245,243,238,0.05)'}}
+      }
+    }
+  });
+}
+
+initComparateurChecklist();
+['c-apport','c-mensuel','c-duree'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', renderComparateur);
+});
+renderComparateur();
+
+function renderSimulateur(){
+  const apport = Number(document.getElementById('s-apport').value);
+  const mensuel = Number(document.getElementById('s-mensuel').value);
+  const duree = Number(document.getElementById('s-duree').value);
+  const produit = document.getElementById('s-produit').value;
+  const anciennete = Number(document.getElementById('s-anciennete').value);
+  const situation = document.getElementById('s-situation').value;
+
+  // Plafond du curseur de rendement adapté au produit (un contrat obsèques ne recherche pas la performance)
+  const rendementSlider = document.getElementById('s-rendement');
+  const nouveauMax = (produit==='obseques') ? 2 : 8;
+  if(Number(rendementSlider.max) !== nouveauMax){
+    rendementSlider.max = nouveauMax;
+    if(Number(rendementSlider.value) > nouveauMax){
+      rendementSlider.value = nouveauMax;
+    }
+  }
+  const rendement = Number(rendementSlider.value) / 100;
+
+  document.getElementById('lbl-apport').textContent = formatEuros(apport);
+  document.getElementById('lbl-mensuel').textContent = formatEuros(mensuel);
+  document.getElementById('lbl-duree').textContent = duree + ' an' + (duree>1?'s':'');
+  document.getElementById('lbl-rendement').textContent = rendement.toLocaleString('fr-FR',{minimumFractionDigits:1}).replace('.',',') + ' %';
+  document.getElementById('lbl-anciennete').textContent = anciennete + ' an' + (anciennete>1?'s':'');
+  document.getElementById('hint-rendement').textContent = PRODUIT_HINTS[produit];
+  document.getElementById('obseques-warning').style.display = (produit==='obseques') ? 'block' : 'none';
+  document.getElementById('av-fiscalite-fields').style.display = (produit==='av') ? 'block' : 'none';
+  document.getElementById('av-fiscalite-card').style.display = (produit==='av') ? 'block' : 'none';
+
+  // Calcul année par année (versements mensuels + capitalisation)
+  const labels = [];
+  const dataVerse = [];
+  const dataValorise = [];
+  let capital = apport;
+  let verse = apport;
+  const tauxMensuel = rendement / 12;
+
+  for(let annee = 0; annee <= duree; annee++){
+    labels.push('An ' + annee);
+    dataVerse.push(Math.round(verse));
+    dataValorise.push(Math.round(capital));
+    if(annee < duree){
+      for(let m=0; m<12; m++){
+        capital = capital * (1+tauxMensuel) + mensuel;
+        verse += mensuel;
+      }
+    }
+  }
+
+  const finalValo = dataValorise[dataValorise.length-1];
+  const finalVerse = dataVerse[dataVerse.length-1];
+  const gain = finalValo - finalVerse;
+
+  document.getElementById('res-verse').textContent = formatEuros(finalVerse);
+  document.getElementById('res-final').textContent = formatEuros(finalValo);
+  document.getElementById('res-gain').textContent = formatEuros(gain);
+  document.getElementById('res-effort').textContent = formatEuros(mensuel*12*duree + apport);
+
+  if(produit==='av'){
+    calculFiscaliteAV(gain, anciennete + duree, situation);
+  }
+
+  renderReperes(produit, duree, anciennete, finalValo, gain, mensuel);
+
+  const ctx = document.getElementById('chart-simulateur').getContext('2d');
+  if(chartSimulateur) chartSimulateur.destroy();
+  chartSimulateur = new Chart(ctx, {
+    type:'line',
+    data:{
+      labels,
+      datasets:[
+        {label:'Capital versé', data:dataVerse, borderColor:'#8391A8', backgroundColor:'rgba(131,145,168,0.08)', fill:true, tension:0.25, pointRadius:0},
+        {label:'Valorisation estimée', data:dataValorise, borderColor:'#C9A227', backgroundColor:'rgba(201,162,39,0.12)', fill:true, tension:0.25, pointRadius:0}
+      ]
+    },
+    options:{
+      responsive:true,
+      plugins:{legend:{labels:{color:'#F5F3EE',font:{size:11}}}},
+      scales:{
+        x:{ticks:{color:'#8391A8',font:{size:10}},grid:{color:'rgba(245,243,238,0.05)'}},
+        y:{ticks:{color:'#8391A8',font:{size:10},callback:v=>(v/1000)+'k€'},grid:{color:'rgba(245,243,238,0.05)'}}
+      }
+    }
+  });
+
+  maybeShowContactModal(finalValo);
+}
+
+// ---------- Fiscalité assurance-vie selon ancienneté (règles PFU, indicatif) ----------
+function calculFiscaliteAV(gain, ancienneteFinale, situation){
+  const gainPositif = Math.max(0, gain);
+  const prelevementsSociaux = gainPositif * 0.172;
+  let impotRevenu = 0;
+  let regimeLabel = '';
+
+  if(ancienneteFinale >= 8){
+    const abattement = situation==='couple' ? 9200 : 4600;
+    const gainApresAbattement = Math.max(0, gainPositif - abattement);
+    impotRevenu = gainApresAbattement * 0.075;
+    regimeLabel = 'Régime 8 ans et plus (taux réduit 7,5% + abattement)';
+  }else{
+    impotRevenu = gainPositif * 0.128;
+    regimeLabel = 'Régime moins de 8 ans (PFU 12,8%)';
+  }
+
+  const fiscaliteTotale = impotRevenu + prelevementsSociaux;
+  const netApresFiscalite = gain - fiscaliteTotale;
+
+  document.getElementById('fisc-anciennete').textContent = ancienneteFinale + ' ans';
+  document.getElementById('fisc-regime').textContent = regimeLabel;
+  document.getElementById('fisc-montant').textContent = formatEuros(fiscaliteTotale);
+  document.getElementById('fisc-net').textContent = formatEuros(netApresFiscalite);
+}
+
+// ---------- Repères généraux (informationnels, non personnalisés) ----------
+function renderReperes(produit, duree, anciennete, finalValo, gain, mensuel){
+  const reperes = [];
+
+  // --- Règles spécifiques à l assurance-vie ---
+  if(produit==='av'){
+    const ancienneteFinale = anciennete + duree;
+    if(ancienneteFinale < 8){
+      reperes.push('Votre contrat n\u2019aura pas encore atteint 8 ans au terme de cette simulation : l\u2019abattement fiscal renforcé sur les gains ne s\u2019appliquera pas encore.');
+    }else{
+      reperes.push('Au-delà de 8 ans, un abattement annuel s\u2019applique sur les gains rachetés — échelonner les rachats plutôt que de tout retirer en une fois permet souvent d\u2019optimiser la fiscalité.');
+    }
+    if(finalValo > 150000){
+      reperes.push('Au-delà de 150 000 € d\u2019encours cumulé sur vos contrats d\u2019assurance-vie, une partie de la fiscalité de rachat repasse au taux plein — répartir l\u2019épargne entre plusieurs contrats peut être pertinent.');
+    }
+    reperes.push('Les primes versées avant 70 ans profitent d\u2019un abattement de 152 500 € par bénéficiaire désigné en cas de décès, hors droits de succession classiques.');
+    reperes.push('En couple, répartir le capital sur un contrat par conjoint permet de mobiliser deux fois l\u2019abattement transmission plutôt qu\u2019une seule fois sur un contrat commun.');
+  }
+
+  // --- Règles spécifiques au PER ---
+  if(produit==='per'){
+    reperes.push('Le PER bloque les fonds jusqu\u2019à la retraite, sauf cas de déblocage anticipé prévus par la loi (achat de la résidence principale, invalidité, décès du conjoint...).');
+    reperes.push('L\u2019avantage fiscal à l\u2019entrée dépend de votre taux marginal d\u2019imposition — plus il est élevé, plus l\u2019intérêt du PER est marqué.');
+    reperes.push('À la sortie, les versements déduits à l\u2019entrée sont imposés au barème, tandis que les plus-values suivent un régime distinct (PFU) — un point à anticiper selon l\u2019âge de départ en retraite.');
+  }
+
+  // --- Règles spécifiques à la SCPI ---
+  if(produit==='scpi'){
+    reperes.push('Les revenus de SCPI sont imposés comme des revenus fonciers (barème + prélèvements sociaux), sauf détention via une assurance-vie ou un PER où la fiscalité diffère.');
+    reperes.push('La revente de parts de SCPI n\u2019est pas immédiate : comptez généralement plusieurs semaines à quelques mois selon la liquidité du marché secondaire.');
+    if(duree < 8){
+      reperes.push('Horizon relativement court pour ce support : les frais d\u2019entrée (souvent 8 à 12 %) ont besoin de plusieurs années pour être amortis par les revenus.');
+    }
+  }
+
+  // --- Règles spécifiques au PEA ---
+  if(produit==='pea'){
+    reperes.push('Un retrait avant 5 ans entraîne en principe la clôture du PEA (sauf exceptions légales) — à garder en tête si votre horizon est incertain.');
+    reperes.push('Après 5 ans, les gains sont exonérés d\u2019impôt sur le revenu (les prélèvements sociaux restent dus) — un avantage fiscal notable par rapport au compte-titres.');
+    reperes.push('Le PEA est plafonné à 150 000 € de versements — au-delà, d\u2019autres enveloppes prennent le relais.');
+    if(duree < 5){
+      reperes.push('Horizon relativement court pour ce support : la volatilité des marchés actions peut peser sur le résultat réellement obtenu sur une période courte.');
+    }
+  }
+
+  // --- Règles spécifiques au compte-titres ---
+  if(produit==='ct'){
+    reperes.push('Les gains sur compte-titres sont soumis au prélèvement forfaitaire unique de 30 % (ou option pour le barème progressif selon votre situation), sans abattement lié à la durée de détention.');
+    reperes.push('Sa souplesse (pas de plafond, pas de blocage) en fait souvent un complément aux enveloppes fiscalement plus avantageuses plutôt qu\u2019un premier choix.');
+  }
+
+  // --- Règles générales liées au montant et à la durée ---
+  if(finalValo > 300000){
+    reperes.push('Au-delà de 300 000 € projetés, la diversification entre plusieurs supports et plusieurs établissements devient une question à part entière, au-delà du seul rendement recherché.');
+  }
+  if(duree <= 3){
+    reperes.push('Sur un horizon aussi court, la plupart des supports d\u2019investissement recommandent une prudence particulière : privilégier la sécurité du capital plutôt que la recherche de performance.');
+  }
+  if(mensuel === 0 && finalValo > 0){
+    reperes.push('Un versement unique expose davantage au risque de timing (investir au mauvais moment) qu\u2019un lissage par versements réguliers.');
+  }else if(mensuel > 0){
+    reperes.push('Des versements mensuels réguliers lissent le risque d\u2019entrée sur les marchés, comparé à un versement unique placé en une fois.');
+  }
+
+  if(reperes.length === 0){
+    reperes.push('Ajustez les paramètres ci-dessus pour faire apparaître des repères adaptés au support choisi.');
+  }
+
+  document.getElementById('reperes-list').innerHTML = reperes.map(r=>
+    '<p class="hint" style="margin-bottom:8px;">— ' + r + '</p>'
+  ).join('');
+}
+
+// ---------- Actualités patrimoniales (curation manuelle, vérifiée par le cabinet) ----------
+// Pour ajouter une actualité : ajouter un objet à ce tableau (titre, resume reformulé,
+// source, url, date au format AAAA-MM-JJ, tag). Rien n automatique par choix — chaque
+// entrée est vérifiée avant publication (cf. cadre réglementaire CGP).
+const ARTICLES_PATRIMOINE = [
+  {
+    date:'2026-01-01',
+    tag:'Loi de finances 2026',
+    titre:'Droits de succession : le barème et les abattements restent gelés',
+    resume:'La loi de finances 2026 ne modifie ni le barème progressif ni les abattements des droits de succession, inchangés depuis 2014 et gelés jusqu\u2019en 2028. L\u2019abattement de 100 000 € par enfant et par parent reste donc la référence pour anticiper une transmission.',
+    source:'Service-Public.fr',
+    url:'https://www.service-public.gouv.fr/particuliers/actualites/A18843'
+  },
+  {
+    date:'2026-05-08',
+    tag:'Transmission d\u2019entreprise',
+    titre:'Pacte Dutreil : l\u2019engagement individuel de conservation passe de 4 à 6 ans',
+    resume:'La loi de finances 2026 durcit une condition du Pacte Dutreil (exonération de 75 % sur la transmission d\u2019entreprise) : l\u2019engagement individuel de conservation des titres passe de 4 à 6 ans, et les biens somptuaires sont désormais exclus du dispositif.',
+    source:'Hagnéré Patrimoine',
+    url:'https://www.hagnere-patrimoine.fr/guides-patrimoine/succession/droits-de-succession'
+  },
+  {
+    date:'2026-03-25',
+    tag:'Assurance-vie',
+    titre:'Assurance-vie : le régime fiscal reste préservé après les débats 2025-2026',
+    resume:'Plusieurs projets visant à rapprocher la fiscalité de l\u2019assurance-vie de celle des successions classiques ont été débattus au Parlement depuis 2024, sans aboutir à ce stade. Le régime actuel (transmission hors succession, abattement de 152 500 € par bénéficiaire) reste donc en vigueur en 2026.',
+    source:'Club Patrimoine',
+    url:'https://www.clubpatrimoine.com/contenus/assurance-vie-post-lois-finances'
+  }
+];
+
+function renderActualites(){
+  const sorted = [...ARTICLES_PATRIMOINE].sort((a,b)=> b.date.localeCompare(a.date));
+  const maj = sorted[0] ? formatDateFr(sorted[0].date) : '';
+  document.getElementById('actualites-maj').textContent = maj ? ('Dernière entrée : ' + maj + '.') : '';
+  document.getElementById('actualites-list').innerHTML = sorted.map(a => `
+    <div class="actu-card">
+      <div class="actu-meta">
+        <span class="actu-tag">${a.tag}</span>
+        <span class="actu-date">${formatDateFr(a.date)}</span>
+      </div>
+      <div class="actu-titre">${a.titre}</div>
+      <div class="actu-resume">${a.resume}</div>
+      <a href="${a.url}" target="_blank" rel="noopener">Source : ${a.source} →</a>
+    </div>`).join('');
+}
+function formatDateFr(iso){
+  const [y,m,d] = iso.split('-');
+  return d + '/' + m + '/' + y;
+}
+renderActualites();
+
+['s-apport','s-mensuel','s-duree','s-produit','s-rendement','s-anciennete','s-situation'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', renderSimulateur);
+});
+renderSimulateur();
+
+// ---------- Étude patrimoniale ----------
+let chartRepartition = null;
+let chartProjection = null;
+
+function renderEtude(){
+  const immo = Math.max(0, Number(document.getElementById('e-immo').value) || 0);
+  const fin = Math.max(0, Number(document.getElementById('e-fin').value) || 0);
+  const pro = Math.max(0, Number(document.getElementById('e-pro').value) || 0);
+  const autres = Math.max(0, Number(document.getElementById('e-autres').value) || 0);
+  const dettes = Math.max(0, Number(document.getElementById('e-dettes').value) || 0);
+  const capacite = Math.max(0, Number(document.getElementById('e-capacite').value) || 0);
+
+  const actifTotal = immo + fin + pro + autres;
+  const net = actifTotal - dettes;
+
+  document.getElementById('e-res-actif').textContent = formatEuros(actifTotal);
+  document.getElementById('e-res-passif').textContent = formatEuros(dettes);
+  document.getElementById('e-res-net').textContent = formatEuros(net);
+  document.getElementById('etude-results').style.display = 'block';
+  document.getElementById('etude-projection').style.display = 'block';
+
+  const ctx1 = document.getElementById('chart-repartition').getContext('2d');
+  if(chartRepartition) chartRepartition.destroy();
+  chartRepartition = new Chart(ctx1, {
+    type:'doughnut',
+    data:{
+      labels:['Immobilier','Épargne financière','Patrimoine professionnel','Autres actifs'],
+      datasets:[{
+        data:[immo, fin, pro, autres],
+        backgroundColor:['#C9A227','#E4C65A','#4A7C59','#8391A8'],
+        borderColor:'#142850',
+        borderWidth:2
+      }]
+    },
+    options:{
+      responsive:true,
+      plugins:{legend:{position:'bottom',labels:{color:'#F5F3EE',font:{size:11}}}}
+    }
+  });
+
+  // Projection simplifiée : patrimoine net + épargne cumulée sur 10 ans (sans valorisation des actifs existants)
+  const labels = [];
+  const dataProj = [];
+  for(let annee=0; annee<=10; annee++){
+    labels.push('An ' + annee);
+    dataProj.push(Math.round(net + capacite*12*annee));
+  }
+  const ctx2 = document.getElementById('chart-projection').getContext('2d');
+  if(chartProjection) chartProjection.destroy();
+  chartProjection = new Chart(ctx2, {
+    type:'bar',
+    data:{
+      labels,
+      datasets:[{label:'Patrimoine net projeté', data:dataProj, backgroundColor:'#C9A227'}]
+    },
+    options:{
+      responsive:true,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{ticks:{color:'#8391A8',font:{size:10}},grid:{display:false}},
+        y:{ticks:{color:'#8391A8',font:{size:10},callback:v=>(v/1000)+'k€'},grid:{color:'rgba(245,243,238,0.05)'}}
+      }
+    }
+  });
+
+  maybeShowContactModal(net);
+}
+
+// ---------- Rendez-vous ----------
+const RDV_KEY = 'sim-rdv-demandes-v1';
+
+function loadRdv(){
+  try{
+    return JSON.parse(localStorage.getItem(RDV_KEY) || '[]');
+  }catch(e){ return []; }
+}
+function saveRdv(list){
+  localStorage.setItem(RDV_KEY, JSON.stringify(list));
+  renderRdvList();
+}
+
+function formatDateTime(dt){
+  if(!dt) return '';
+  const d = new Date(dt);
+  if(isNaN(d)) return dt;
+  return d.toLocaleDateString('fr-FR') + ' à ' + d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+}
+
+function submitRdv(){
+  const nom = document.getElementById('r-nom').value.trim();
+  const email = document.getElementById('r-email').value.trim();
+  if(!nom || !email){ alert('Merci de renseigner au moins votre nom et votre email.'); return; }
+  const tel = document.getElementById('r-tel').value.trim();
+  const sujet = document.getElementById('r-sujet').value;
+  const creneau1 = document.getElementById('r-creneau1').value;
+  const creneau2 = document.getElementById('r-creneau2').value;
+  const message = document.getElementById('r-message').value.trim();
+  const origine = getPartnerSource();
+
+  const demande = {
+    id: 'rdv_' + Date.now(),
+    nom, email, tel, sujet, creneau1, creneau2, message, origine,
+    date: new Date().toISOString()
+  };
+  const list = loadRdv();
+  list.unshift(demande);
+  saveRdv(list);
+
+  const corps = [
+    'Nouvelle demande de rendez-vous',
+    '',
+    'Nom : ' + nom,
+    'Email : ' + email,
+    'Téléphone : ' + (tel || 'non renseigné'),
+    'Sujet : ' + sujet,
+    'Créneau souhaité 1 : ' + (formatDateTime(creneau1) || 'non renseigné'),
+    'Créneau souhaité 2 : ' + (formatDateTime(creneau2) || 'non renseigné'),
+    'Message : ' + (message || 'aucun'),
+    'Origine partenaire : ' + (origine || 'aucune / direct')
+  ].join('\n');
+
+  const mailto = 'mailto:contact@silvercapitalmanagement.fr'
+    + '?subject=' + encodeURIComponent('Demande de rendez-vous - ' + nom)
+    + '&body=' + encodeURIComponent(corps);
+  window.location.href = mailto;
+
+  if(creneau1){
+    prepareCalendarLinks(sujet, creneau1, message);
+    document.getElementById('rdv-confirmation').style.display = 'block';
+  }
+
+  document.getElementById('r-nom').value = '';
+  document.getElementById('r-email').value = '';
+  document.getElementById('r-tel').value = '';
+  document.getElementById('r-creneau1').value = '';
+  document.getElementById('r-creneau2').value = '';
+  document.getElementById('r-message').value = '';
+}
+
+// ---------- Calendrier : Google Agenda + fichier .ics ----------
+let dernierEvenementCalendrier = null;
+
+function pad2(n){ return String(n).padStart(2,'0'); }
+function toIcsDate(dateObj){
+  return dateObj.getUTCFullYear() + pad2(dateObj.getUTCMonth()+1) + pad2(dateObj.getUTCDate())
+    + 'T' + pad2(dateObj.getUTCHours()) + pad2(dateObj.getUTCMinutes()) + '00Z';
+}
+
+function prepareCalendarLinks(sujet, creneauLocal, message){
+  const start = new Date(creneauLocal);
+  const end = new Date(start.getTime() + 45*60000); // rendez-vous de 45 min par défaut
+  const titre = 'RDV Silver Capital Management — ' + sujet;
+  const description = (message || 'Rendez-vous patrimonial avec Silver Capital Management.');
+
+  dernierEvenementCalendrier = { titre, description, start, end };
+
+  const googleUrl = 'https://calendar.google.com/calendar/render'
+    + '?action=TEMPLATE'
+    + '&text=' + encodeURIComponent(titre)
+    + '&dates=' + toIcsDate(start) + '/' + toIcsDate(end)
+    + '&details=' + encodeURIComponent(description);
+  document.getElementById('btn-add-google-cal').href = googleUrl;
+}
+
+function downloadIcs(){
+  if(!dernierEvenementCalendrier) return;
+  const { titre, description, start, end } = dernierEvenementCalendrier;
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Silver Capital Management//Simulateur//FR',
+    'BEGIN:VEVENT',
+    'UID:' + Date.now() + '@silvercapitalmanagement.fr',
+    'DTSTAMP:' + toIcsDate(new Date()),
+    'DTSTART:' + toIcsDate(start),
+    'DTEND:' + toIcsDate(end),
+    'SUMMARY:' + titre,
+    'DESCRIPTION:' + description,
+    'STATUS:TENTATIVE',
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ].join('\r\n');
+
+  const blob = new Blob([ics], { type:'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'rendez-vous-silvercapital.ics';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ---------- Calendly (optionnel, configuré par le cabinet) ----------
+const CALENDLY_KEY = 'sim-calendly-url-v1';
+function saveCalendlyUrl(){
+  const url = document.getElementById('pa-calendly-url').value.trim();
+  localStorage.setItem(CALENDLY_KEY, url);
+  showToastPartenaires(url ? 'Lien Calendly enregistré' : 'Lien Calendly retiré — formulaire classique utilisé');
+}
+function toggleCalendlyForm(){
+  document.getElementById('calendly-card').style.display = 'none';
+  document.getElementById('rdv-form-card').style.display = 'block';
+}
+function initRdvView(){
+  const calendlyUrl = localStorage.getItem(CALENDLY_KEY);
+  const calInput = document.getElementById('pa-calendly-url');
+  if(calInput) calInput.value = calendlyUrl || '';
+  if(!calendlyUrl) return;
+
+  document.getElementById('calendly-card').style.display = 'block';
+  document.getElementById('rdv-form-card').style.display = 'none';
+  const container = document.getElementById('calendly-embed-container');
+  if(container.dataset.loaded) return;
+  container.dataset.loaded = '1';
+  container.innerHTML = '<div class="calendly-inline-widget" data-url="' + calendlyUrl + '" style="min-width:280px;height:600px;"></div>';
+  const script = document.createElement('script');
+  script.src = 'https://assets.calendly.com/assets/external/widget.js';
+  script.async = true;
+  document.body.appendChild(script);
+}
+initRdvView();
+
+function renderRdvList(){
+  const list = loadRdv();
+  const container = document.getElementById('rdv-list');
+  const empty = document.getElementById('rdv-empty');
+  empty.style.display = list.length ? 'none' : 'block';
+  container.innerHTML = list.map(r=>`
+    <div class="card" style="margin-bottom:8px;padding:12px 14px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+        <div>
+          <strong style="font-size:13px;">${r.sujet}</strong>
+          <div class="hint" style="margin:4px 0 0;">Demandé le ${formatDateTime(r.date)}</div>
+          ${r.creneau1 ? '<div class="hint" style="margin:2px 0 0;">Créneau souhaité : '+formatDateTime(r.creneau1)+'</div>' : ''}
+          ${r.origine ? '<div class="hint" style="margin:2px 0 0;">Origine : '+r.origine+'</div>' : ''}
+        </div>
+        <span style="font-size:11px;color:var(--gold-light);background:rgba(201,162,39,0.12);padding:3px 9px;border-radius:20px;white-space:nowrap;">En attente</span>
+      </div>
+    </div>`).join('');
+}
+renderRdvList();
+
+// ---------- Suppression des données locales ----------
+function deleteAllLocalData(){
+  if(!confirm('Supprimer définitivement toutes vos données enregistrées sur cet appareil (simulations, demandes de rendez-vous) ? Cette action est irréversible.')) return;
+  localStorage.removeItem(RDV_KEY);
+  renderRdvList();
+  showDeleteConfirmation();
+}
+function showDeleteConfirmation(){
+  alert('Vos données locales ont été supprimées de cet appareil.');
+}
+
+// ---------- Simulateur de droits de succession (barème 2026, inchangé) ----------
+const ABATTEMENTS_SUCCESSION = {
+  conjoint: null, // exoneration totale
+  enfant: 100000,
+  fratrie: 15932,
+  neveu: 7967,
+  autre: 1594
+};
+const ABATTEMENT_HANDICAP = 159325;
+
+function baremeProgressif(x, tranches){
+  let impot = 0;
+  let precedent = 0;
+  for(const [seuil, taux] of tranches){
+    if(x <= precedent) break;
+    const borne = Math.min(x, seuil);
+    impot += (borne - precedent) * taux;
+    precedent = seuil;
+    if(x <= seuil) break;
+  }
+  return impot;
+}
+
+function calculDroitsSuccession(partTaxable, lien){
+  if(lien === 'enfant'){
+    return baremeProgressif(partTaxable, [
+      [8072, 0.05],[12109, 0.10],[15932, 0.15],[552324, 0.20],
+      [902838, 0.30],[1805677, 0.40],[Infinity, 0.45]
+    ]);
+  }
+  if(lien === 'fratrie'){
+    return baremeProgressif(partTaxable, [[24430, 0.35],[Infinity, 0.45]]);
+  }
+  if(lien === 'neveu'){
+    return partTaxable * 0.55;
+  }
+  return partTaxable * 0.60; // autre / tiers
+}
+
+function renderSuccession(){
+  const lien = document.getElementById('su-lien').value;
+  const part = Math.max(0, Number(document.getElementById('su-part').value) || 0);
+  const donations = Math.max(0, Number(document.getElementById('su-donations').value) || 0);
+  const handicap = document.getElementById('su-handicap').checked;
+
+  document.getElementById('succession-results').style.display = 'block';
+
+  if(lien === 'conjoint'){
+    document.getElementById('su-res-abattement').textContent = 'Exonération totale';
+    document.getElementById('su-res-taxable').textContent = formatEuros(0);
+    document.getElementById('su-res-droits').textContent = formatEuros(0);
+    document.getElementById('su-res-net').textContent = formatEuros(part);
+    document.getElementById('su-res-taux').textContent = 'Le conjoint survivant et le partenaire de PACS sont totalement exonérés de droits de succession (loi TEPA de 2007).';
+    maybeShowContactModal(part);
+    return;
+  }
+
+  const abattementBase = ABATTEMENTS_SUCCESSION[lien] || 0;
+  const abattementDisponible = Math.max(0, abattementBase - donations) + (handicap ? ABATTEMENT_HANDICAP : 0);
+  const partTaxable = Math.max(0, part - abattementDisponible);
+  const droits = calculDroitsSuccession(partTaxable, lien);
+  const net = part - droits;
+  const tauxEffectif = part > 0 ? (droits / part * 100) : 0;
+
+  document.getElementById('su-res-abattement').textContent = formatEuros(abattementDisponible);
+  document.getElementById('su-res-taxable').textContent = formatEuros(partTaxable);
+  document.getElementById('su-res-droits').textContent = formatEuros(droits);
+  document.getElementById('su-res-net').textContent = formatEuros(net);
+  document.getElementById('su-res-taux').textContent = 'Taux effectif estimé sur la part reçue : ' + tauxEffectif.toLocaleString('fr-FR',{maximumFractionDigits:1}) + ' %. Simulation non-contractuelle, hors situations particulières (démembrement, exonérations spécifiques, indivision).';
+
+  maybeShowContactModal(part);
+}
+
+// ---------- Espace partenaires (réservé au cabinet, mode ?admin=1) ----------
+function loadPartenaires(){
+  try{ return JSON.parse(localStorage.getItem(PARTENAIRES_KEY) || '[]'); }
+  catch(e){ return []; }
+}
+function savePartenairesList(list){
+  localStorage.setItem(PARTENAIRES_KEY, JSON.stringify(list));
+  renderPartenaires();
+}
+function slugify(nom){
+  return nom.toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+function getBaseUrl(){
+  return localStorage.getItem(BASE_URL_KEY) || window.location.origin + window.location.pathname;
+}
+function savePartnerBaseUrl(){
+  const url = document.getElementById('pa-base-url').value.trim();
+  if(!url){ alert('Renseigne l\u2019URL de ton app déployée.'); return; }
+  localStorage.setItem(BASE_URL_KEY, url.replace(/\/$/, ''));
+  showToastPartenaires('URL de base enregistrée');
+  renderPartenaires();
+}
+document.getElementById('pa-nom')?.addEventListener('input', function(){
+  document.getElementById('pa-slug').value = slugify(this.value);
+});
+
+function addPartner(){
+  const nom = document.getElementById('pa-nom').value.trim();
+  if(!nom){ alert('Le nom du partenaire est obligatoire.'); return; }
+  const type = document.getElementById('pa-type').value;
+  let slug = document.getElementById('pa-slug').value.trim() || slugify(nom);
+  slug = slugify(slug);
+
+  const list = loadPartenaires();
+  const partenaire = { id:'pa_'+Date.now(), nom, type, slug, date:new Date().toISOString() };
+  list.unshift(partenaire);
+  savePartenairesList(list);
+
+  document.getElementById('pa-nom').value = '';
+  document.getElementById('pa-slug').value = '';
+}
+function deletePartner(id){
+  if(!confirm('Supprimer ce partenaire ?')) return;
+  const list = loadPartenaires().filter(p=>p.id!==id);
+  savePartenairesList(list);
+}
+function copyPartnerLink(id){
+  const list = loadPartenaires();
+  const p = list.find(x=>x.id===id);
+  if(!p) return;
+  const link = getBaseUrl() + '?p=' + encodeURIComponent(p.slug);
+  navigator.clipboard.writeText(link).then(()=> showToastPartenaires('Lien copié'));
+}
+function showToastPartenaires(msg){
+  if(typeof showToast === 'function') showToast(msg);
+  else alert(msg);
+}
+
+function renderPartenaires(){
+  const baseUrlInput = document.getElementById('pa-base-url');
+  if(baseUrlInput && !baseUrlInput.value){
+    baseUrlInput.value = localStorage.getItem(BASE_URL_KEY) || '';
+  }
+  const list = loadPartenaires();
+  const container = document.getElementById('partenaires-list');
+  const empty = document.getElementById('partenaires-empty');
+  if(!container) return;
+  empty.style.display = list.length ? 'none' : 'block';
+
+  container.innerHTML = list.map(p=>{
+    const link = getBaseUrl() + '?p=' + encodeURIComponent(p.slug);
+    const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(link);
+    return `
+    <div class="partner-card">
+      <img src="${qrUrl}" alt="QR code ${p.nom}">
+      <div class="info">
+        <div class="name">${p.nom}</div>
+        <div class="type">${p.type}</div>
+        <div class="link-row">
+          <input type="text" readonly value="${link}">
+          <button onclick="copyPartnerLink('${p.id}')">Copier</button>
+        </div>
+        <div class="partner-actions">
+          <button onclick="deletePartner('${p.id}')">Supprimer</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ---------- Export PDF professionnel (jsPDF) ----------
+function creerDocumentPDF(titre){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit:'mm', format:'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  doc.setFillColor(11, 30, 61);
+  doc.rect(0, 0, pageWidth, 28, 'F');
+  doc.setTextColor(201, 162, 39);
+  doc.setFontSize(9);
+  doc.text('SILVER CAPITAL MANAGEMENT', 14, 11);
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(15);
+  doc.text(titre, 14, 20);
+
+  doc.setTextColor(80, 80, 80);
+  doc.setFontSize(9);
+  const dateStr = new Date().toLocaleDateString('fr-FR', {day:'2-digit', month:'long', year:'numeric'});
+  doc.text('Document généré le ' + dateStr, 14, 36);
+
+  return { doc, pageWidth, y: 44 };
+}
+
+function ajouterLigneResultatPDF(doc, y, label, valeur){
+  doc.setTextColor(90, 90, 90);
+  doc.setFontSize(10);
+  doc.text(label, 14, y);
+  doc.setTextColor(20, 20, 20);
+  doc.setFont(undefined, 'bold');
+  doc.text(valeur, 120, y);
+  doc.setFont(undefined, 'normal');
+  return y + 7;
+}
+
+function ajouterGraphiquePDF(doc, canvasId, y, pageWidth){
+  const canvas = document.getElementById(canvasId);
+  if(!canvas) return y;
+  try{
+    const imgData = canvas.toDataURL('image/png', 1.0);
+    const imgWidth = pageWidth - 28;
+    const imgHeight = imgWidth * (canvas.height / canvas.width);
+    doc.addImage(imgData, 'PNG', 14, y, imgWidth, imgHeight);
+    return y + imgHeight + 10;
+  }catch(e){
+    console.log('Graphique non exporté (canvas vide) :', e.message);
+    return y;
+  }
+}
+
+function ajouterPiedDisclaimerPDF(doc){
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const pageWidth = doc.internal.pageSize.getWidth();
+  doc.setDrawColor(220, 220, 220);
+  doc.line(14, pageHeight - 22, pageWidth - 14, pageHeight - 22);
+  doc.setTextColor(130, 130, 130);
+  doc.setFontSize(7.5);
+  const disclaimer = 'Simulation non-contractuelle et indicative. Ne constitue pas un conseil personnalise au sens de la reglementation applicable aux CGP. Silver Capital Management - contact@silvercapitalmanagement.fr';
+  doc.text(doc.splitTextToSize(disclaimer, pageWidth - 28), 14, pageHeight - 16);
+}
+
+function exportSimulateurPDF(){
+  const { doc, pageWidth, y } = creerDocumentPDF('Simulation d\u2019épargne');
+  let curY = y;
+  curY = ajouterLigneResultatPDF(doc, curY, 'Capital versé', document.getElementById('res-verse').textContent);
+  curY = ajouterLigneResultatPDF(doc, curY, 'Valorisation estimée', document.getElementById('res-final').textContent);
+  curY = ajouterLigneResultatPDF(doc, curY, 'Gain estimé (indicatif)', document.getElementById('res-gain').textContent);
+  curY = ajouterLigneResultatPDF(doc, curY, 'Effort d\u2019épargne total', document.getElementById('res-effort').textContent);
+  curY += 4;
+  curY = ajouterGraphiquePDF(doc, 'chart-simulateur', curY, pageWidth);
+  ajouterPiedDisclaimerPDF(doc);
+  doc.save('simulation-epargne-silvercapital.pdf');
+}
+
+function exportComparateurPDF(){
+  const { doc, pageWidth, y } = creerDocumentPDF('Comparateur de supports');
+  let curY = ajouterGraphiquePDF(doc, 'chart-comparateur', y, pageWidth);
+  const rows = document.querySelectorAll('#comparateur-table tbody tr');
+  rows.forEach(row=>{
+    const cells = [...row.children].map(td=>td.textContent.trim());
+    doc.setTextColor(20,20,20);
+    doc.setFontSize(9);
+    doc.text(cells.join('   •   '), 14, curY);
+    curY += 6;
+  });
+  ajouterPiedDisclaimerPDF(doc);
+  doc.save('comparateur-supports-silvercapital.pdf');
+}
+
+function exportSuccessionPDF(){
+  const { doc, y } = creerDocumentPDF('Estimation des droits de succession');
+  let curY = y;
+  curY = ajouterLigneResultatPDF(doc, curY, 'Abattement appliqué', document.getElementById('su-res-abattement').textContent);
+  curY = ajouterLigneResultatPDF(doc, curY, 'Part taxable', document.getElementById('su-res-taxable').textContent);
+  curY = ajouterLigneResultatPDF(doc, curY, 'Droits de succession estimés', document.getElementById('su-res-droits').textContent);
+  curY = ajouterLigneResultatPDF(doc, curY, 'Montant net estimé reçu', document.getElementById('su-res-net').textContent);
+  curY += 6;
+  const taux = document.getElementById('su-res-taux').textContent;
+  doc.setTextColor(90,90,90);
+  doc.setFontSize(9);
+  doc.text(doc.splitTextToSize(taux, 180), 14, curY);
+  ajouterPiedDisclaimerPDF(doc);
+  doc.save('estimation-succession-silvercapital.pdf');
+}
+
+function exportEtudePDF(){
+  const { doc, pageWidth, y } = creerDocumentPDF('Étude patrimoniale');
+  let curY = y;
+  curY = ajouterLigneResultatPDF(doc, curY, 'Actif total', document.getElementById('e-res-actif').textContent);
+  curY = ajouterLigneResultatPDF(doc, curY, 'Passif total', document.getElementById('e-res-passif').textContent);
+  curY = ajouterLigneResultatPDF(doc, curY, 'Patrimoine net', document.getElementById('e-res-net').textContent);
+  curY += 4;
+  curY = ajouterGraphiquePDF(doc, 'chart-repartition', curY, pageWidth);
+  if(curY > 190){
+    doc.addPage();
+    curY = 20;
+  }
+  curY = ajouterGraphiquePDF(doc, 'chart-projection', curY, pageWidth);
+  ajouterPiedDisclaimerPDF(doc);
+  doc.save('etude-patrimoniale-silvercapital.pdf');
+}
+</script>
+</body>
+</html>
